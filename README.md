@@ -92,6 +92,9 @@ One table defined in `sql/schema.sql`:
 - **Spam and brute-force protection**: Add IP rate limiting and a CAPTCHA/honeypot on the public enquiry form, plus login attempt limits on `/api/auth/login`.
 - **Multi-user admin accounts**: Move admin users into a `users` table with hashed passwords (bcrypt/Argon2) and basic roles instead of a single env-var login.
 - **Better AI accuracy and fallback**: Feed real business FAQs/pricing info into the prompt so draft replies are more accurate, and add a fallback LLM provider in case Gemini is down.
+- **WhatsApp and SMS replies**: If a visitor only leaves a phone number instead of an email, support sending replies or confirmations via WhatsApp Business API or SMS (e.g. Twilio).
+- **Multilingual support (Arabic and English)**: Detect the language of the enquiry in Gemini and automatically draft the reply in the same language, with an English summary for staff if needed.
+- **Urgency / priority scoring**: Have the AI also assign a priority level (`low`, `medium`, `high`) so urgent bookings or angry complaints stand out at the top of `/admin`.
 - **Tests, CI/CD, and monitoring**: Add automated tests (validation, auth, and AI-failure saving), a GitHub Actions CI pipeline for lint/typecheck/tests, Sentry error tracking, and automated database backups.
 
 ---
