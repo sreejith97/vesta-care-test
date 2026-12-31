@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,8 +26,9 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      // Full reload ensures the new HttpOnly cookie is sent without stale router cache
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = "/admin";
     } catch {
       setError("Network error. Please try again.");
     } finally {

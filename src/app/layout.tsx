@@ -31,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               <Link
                 href="/admin"
+                prefetch={false}
                 className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 hover:bg-slate-100"
               >
                 Admin

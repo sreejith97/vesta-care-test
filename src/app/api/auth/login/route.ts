@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import {
   checkAdminCredentials,
   createSessionToken,
+  getSessionCookieOptions,
   SESSION_COOKIE_NAME,
-  SESSION_COOKIE_OPTIONS,
 } from "@/lib/auth";
 import { loginInputSchema } from "@/lib/validation";
 
@@ -31,8 +31,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const token = createSessionToken(parsed.data.username);
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE_NAME, token, SESSION_COOKIE_OPTIONS);
-  return response;
+  try {
+    const token = createSessionToken(parsed.data.username);
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      token,
+      getSessionCookieOptions(request)
+    );
+    return response;
+  } catch (error) {
+    console.error("[POST /api/auth/login] Error:", error);
+    return NextResponse.json(
+      { error: "Server auth is not configured properly" },
+      { status: 500 }
+    );
+  }
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { INTENT_TAGS, type Enquiry, type IntentTag } from "@/lib/types";
 
 type FilterOption = "all" | IntentTag | "failed";
@@ -25,7 +24,6 @@ export function AdminDashboard({
 }: {
   initialEnquiries: Enquiry[];
 }) {
-  const router = useRouter();
   const [enquiries, setEnquiries] = useState(initialEnquiries);
   const [filter, setFilter] = useState<FilterOption>("all");
   const [retryingId, setRetryingId] = useState<string | null>(null);
@@ -42,8 +40,8 @@ export function AdminDashboard({
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/login";
   }
 
   async function handleRetryAi(id: string) {

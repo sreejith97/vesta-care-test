@@ -30,10 +30,13 @@ export function checkAdminCredentials(
   password: string
 ): boolean {
   const expectedUser = process.env.ADMIN_USERNAME?.trim();
-  const expectedPass = process.env.ADMIN_PASSWORD;
+  const expectedPass = process.env.ADMIN_PASSWORD?.trim();
   if (!expectedUser || !expectedPass) return false;
 
-  return safeEqual(username, expectedUser) && safeEqual(password, expectedPass);
+  return (
+    safeEqual(username.trim(), expectedUser) &&
+    safeEqual(password.trim(), expectedPass)
+  );
 }
 
 export function createSessionToken(username: string): string {
@@ -73,10 +76,15 @@ export async function isAdminLoggedIn(): Promise<boolean> {
   return verifySessionToken(token);
 }
 
-export const SESSION_COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-  maxAge: SESSION_MAX_AGE_SEC,
-};
+export function getSessionCookieOptions(request: Request) {
+  const proto = request.headers.get("x-forwarded-proto");
+  const isHttps = proto === "https" || request.url.startsWith("https://");
+
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isHttps,
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SEC,
+  };
+}
