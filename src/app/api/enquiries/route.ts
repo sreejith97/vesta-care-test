@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminLoggedIn } from "@/lib/auth";
-import { INTENT_TAGS, type IntentTag } from "@/lib/db";
 import { createEnquiry, getEnquiries } from "@/lib/enquiries";
+import { INTENT_TAGS, type IntentTag } from "@/lib/types";
 import { enquiryInputSchema, getFieldErrors } from "@/lib/validation";
 
 export async function POST(request: Request) {

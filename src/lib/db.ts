@@ -1,12 +1,11 @@
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
-export * from "./types";
 
 const globalForDb = globalThis as unknown as {
   pgPool: Pool | undefined;
   dbConnectedLogged: boolean | undefined;
 };
 
-export function getPool(): Pool {
+function getPool(): Pool {
   if (!globalForDb.pgPool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {

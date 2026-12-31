@@ -1,8 +1,6 @@
 export const INTENT_TAGS = ["pricing", "booking", "complaint", "other"] as const;
 export type IntentTag = (typeof INTENT_TAGS)[number];
-
-export const AI_STATUSES = ["pending", "completed", "failed"] as const;
-export type AiStatus = (typeof AI_STATUSES)[number];
+export type AiStatus = "pending" | "completed" | "failed";
 
 export interface Enquiry {
   id: string;

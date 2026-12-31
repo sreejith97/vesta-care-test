@@ -1,6 +1,7 @@
 import { analyzeEnquiry, getErrorMessage } from "./ai";
-import { query, type Enquiry, type IntentTag } from "./db";
+import { query } from "./db";
 import { sendEnquiryReplyEmail } from "./email";
+import type { Enquiry, IntentTag } from "./types";
 import type { EnquiryInput } from "./validation";
 
 async function runAiAndUpdate(enquiry: Enquiry): Promise<Enquiry> {
