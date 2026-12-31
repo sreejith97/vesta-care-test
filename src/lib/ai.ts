@@ -2,8 +2,8 @@ import { GoogleGenAI } from "@google/genai";
 import { INTENT_TAGS } from "./types";
 import { aiResultSchema, type AiResult } from "./validation";
 
-const DEFAULT_MODEL = "gemini-helium";
-const TIMEOUT_MS = 8000;
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const TIMEOUT_MS = 15000;
 
 const SYSTEM_INSTRUCTION = `You sort customer enquiries for a business.
 1. Pick one intent tag: "pricing", "booking", "complaint", or "other".
@@ -49,6 +49,9 @@ export async function analyzeEnquiry(
         system_instruction: SYSTEM_INSTRUCTION,
         input,
         store: false,
+        generation_config: {
+          thinking_level: "minimal",
+        },
         response_format: {
           type: "text",
           mime_type: "application/json",
