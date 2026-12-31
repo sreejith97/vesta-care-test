@@ -30,6 +30,9 @@ export function AdminDashboard({
   const [filter, setFilter] = useState<FilterOption>("all");
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [sentIds, setSentIds] = useState<Record<string, boolean>>({});
+  const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
 
   const visibleEnquiries = enquiries.filter((item) => {
     if (filter === "all") return true;
@@ -64,6 +67,31 @@ export function AdminDashboard({
     await navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
+  }
+
+  async function handleSendReply(id: string) {
+    setSendingId(id);
+    setSendErrors((prev) => ({ ...prev, [id]: "" }));
+
+    try {
+      const res = await fetch(`/api/enquiries/${id}/send-reply`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSendErrors((prev) => ({
+          ...prev,
+          [id]: data.error || "Failed to send email",
+        }));
+        return;
+      }
+
+      setSentIds((prev) => ({ ...prev, [id]: true }));
+    } catch {
+      setSendErrors((prev) => ({ ...prev, [id]: "Network error" }));
+    } finally {
+      setSendingId(null);
+    }
   }
 
   const filterButtons: { value: FilterOption; label: string }[] = [
@@ -192,15 +220,37 @@ export function AdminDashboard({
                     AI Draft Reply
                   </p>
                   {item.draft_reply && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopyReply(item.id, item.draft_reply!)}
-                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      {copiedId === item.id ? "Copied!" : "Copy reply"}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyReply(item.id, item.draft_reply!)}
+                        className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        {copiedId === item.id ? "Copied!" : "Copy reply"}
+                      </button>
+                      {item.email && (
+                        <button
+                          type="button"
+                          disabled={sendingId === item.id}
+                          onClick={() => handleSendReply(item.id)}
+                          className="rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                        >
+                          {sendingId === item.id
+                            ? "Sending..."
+                            : sentIds[item.id]
+                              ? "Email sent"
+                              : "Send email"}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
+
+                {sendErrors[item.id] && (
+                  <p className="mt-1.5 text-xs text-red-600">
+                    {sendErrors[item.id]}
+                  </p>
+                )}
 
                 {item.draft_reply ? (
                   <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-700">

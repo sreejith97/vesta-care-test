@@ -73,15 +73,19 @@ export async function getEnquiries(intent?: IntentTag): Promise<Enquiry[]> {
   return result.rows;
 }
 
-export async function retryEnquiryAi(id: string): Promise<Enquiry | null> {
-  const existing = await query<Enquiry>(
+export async function getEnquiryById(id: string): Promise<Enquiry | null> {
+  const result = await query<Enquiry>(
     `SELECT * FROM enquiries WHERE id = $1`,
     [id]
   );
+  return result.rows[0] ?? null;
+}
 
-  if (existing.rows.length === 0) {
+export async function retryEnquiryAi(id: string): Promise<Enquiry | null> {
+  const existing = await getEnquiryById(id);
+  if (!existing) {
     return null;
   }
 
-  return runAiAndUpdate(existing.rows[0]);
+  return runAiAndUpdate(existing);
 }
