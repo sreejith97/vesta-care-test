@@ -1,5 +1,6 @@
 import { analyzeEnquiry, getErrorMessage } from "./ai";
 import { query, type Enquiry, type IntentTag } from "./db";
+import { sendEnquiryReplyEmail } from "./email";
 import type { EnquiryInput } from "./validation";
 
 async function runAiAndUpdate(enquiry: Enquiry): Promise<Enquiry> {
@@ -43,7 +44,18 @@ export async function createEnquiry(input: EnquiryInput): Promise<Enquiry> {
   );
 
   // 2. Run Gemini AI and update the saved row
-  return runAiAndUpdate(inserted.rows[0]);
+  const result = await runAiAndUpdate(inserted.rows[0]);
+
+  // 3. Send email reply if the visitor provided an email (never fail the request if email fails)
+  if (result.email) {
+    try {
+      await sendEnquiryReplyEmail(result);
+    } catch (error) {
+      console.error("[email] Failed to send reply:", getErrorMessage(error));
+    }
+  }
+
+  return result;
 }
 
 export async function getEnquiries(intent?: IntentTag): Promise<Enquiry[]> {
