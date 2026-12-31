@@ -36,9 +36,17 @@ Open `http://localhost:3000` for the enquiry form, `http://localhost:3000/admin`
 
 ---
 
-## Architecture and data model
+## How I approached it (Architecture & Data Model)
 
-I kept the code small and easy to follow:
+Before writing code, I started on a whiteboard to sketch out the basic flow (visitor submits form -> validate -> save to database -> call AI -> admin checks enquiries) and the columns needed in the `enquiries` table.
+
+From there, I built it step by step in small commits:
+1. Set up the Next.js project and connected plain PostgreSQL (`pg`) to Supabase, plus a `/api/health` check to verify the DB connection first.
+2. Added Zod input validation, the Gemini AI helper, and simple cookie-based admin login.
+3. Built the save-first enquiry API routes, then the public form, login page, and admin dashboard.
+4. Added Gmail email replies (and a manual "Send email" button in the admin page), tested locally, and deployed to Vercel.
+
+### How the code is structured
 
 - `/` (`src/app/page.tsx`, `src/components/EnquiryForm.tsx`): Public form for name, email and/or phone, and message. Validated on both the browser and the server using Zod (`src/lib/validation.ts`).
 - `POST /api/enquiries` (`src/lib/enquiries.ts`):
