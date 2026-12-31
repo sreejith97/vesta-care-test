@@ -1,109 +1,100 @@
 # Enquiry Tracker
 
-A small full-stack enquiry tracker built with **Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL (Supabase), and Google Gemini**.
+A simple enquiry tracker built with Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL (Supabase), and the Google Gemini API.
 
-Visitors can submit an enquiry on `/`, it gets saved to PostgreSQL first, Gemini tags its intent (`pricing`, `booking`, `complaint`, `other`) and drafts a short reply, and admins can log in at `/admin` to review enquiries newest-first, filter by tag, retry failed AI calls, or send the email reply.
+Visitors can submit an enquiry on the home page. The app saves it to PostgreSQL first, asks Gemini to pick an intent tag and draft a short reply, and shows all enquiries newest-first on a login-protected admin page.
 
 ---
 
 ## How to run it locally
 
-### Prerequisites
-- Node.js 20+
-- A PostgreSQL database (I used **Supabase**)
-- A Google Gemini API key
-- Optional: a Gmail account + App Password for sending email replies
+You will need Node.js 20+, a PostgreSQL database (I used Supabase), and a Google Gemini API key.
 
-### Setup
-```bash
-# 1. Install dependencies
-npm install
+1. Install packages:
+   ```bash
+   npm install
+   ```
 
-# 2. Copy the env template and fill in your values
-cp .env.example .env
-```
+2. Create a `.env` file from `.env.example`:
+   ```bash
+   cp .env.example .env
+   ```
+   Fill in these values:
+   - `DATABASE_URL` (use the Supabase **Session pooler** connection string)
+   - `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, defaults to `gemini-3.5-flash-lite`)
+   - `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`
+   - `GMAIL_USER` and `GMAIL_APP_PASSWORD` (optional, for sending email replies)
 
-In `.env`, set:
-- `DATABASE_URL` — Supabase **Session pooler** URI (from Supabase Dashboard -> Connect -> Session pooler)
-- `GEMINI_API_KEY` — from Google AI Studio (`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`)
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET` — admin login & cookie signing secret
-- `GMAIL_USER`, `GMAIL_APP_PASSWORD` — optional, for sending email replies via Gmail
+3. Create the database table by running `sql/schema.sql` in the Supabase SQL Editor.
 
-Next, create the table by running `sql/schema.sql` in the **Supabase SQL Editor**, then start the app:
+4. Start the app:
+   ```bash
+   npm run dev
+   ```
 
-```bash
-npm run dev
-```
-
-- Public enquiry form: `http://localhost:3000`
-- Admin dashboard: `http://localhost:3000/admin` (redirects to `/login`)
-- DB connection check: `http://localhost:3000/api/health`
+Open `http://localhost:3000` for the enquiry form, `http://localhost:3000/admin` for the admin page, and `http://localhost:3000/api/health` to check the DB connection.
 
 ---
 
-## How I built it (Architecture & Data Model)
+## Architecture and data model
 
-I kept the codebase small and flat, building it step by step:
+I kept the code small and easy to follow:
 
-1. **Public Form (`/`)**: Validates `name`, `email` and/or `phone` (at least one required), and `message` with Zod on both client and server (`src/lib/validation.ts`).
-2. **Save-First Flow (`src/lib/enquiries.ts`)**: When `POST /api/enquiries` runs, it **inserts the enquiry into PostgreSQL first** (`ai_status = 'pending'`), then calls Gemini (`src/lib/ai.ts`) with a structured JSON schema and timeout.
-   - If Gemini succeeds, the row is updated with `intent_tag`, `draft_reply`, and `ai_status = 'completed'`.
-   - If Gemini fails or times out, the row stays saved with `ai_status = 'failed'` and `ai_error` recorded, and the visitor still gets a normal success response.
-3. **Email Replies (`src/lib/email.ts`)**: Uses `nodemailer` with a Gmail App Password (wrapped in `try/catch` so an SMTP error never blocks saving an enquiry). Admins can also manually trigger or resend a reply from `/admin` (`POST /api/enquiries/[id]/send-reply`).
-4. **Admin Page (`/admin`)**: Protected by Next.js 16 `src/proxy.ts` plus a server-side check (`src/lib/auth.ts`) using an HMAC-SHA256 signed `HttpOnly` cookie. Loads enquiries newest-first (`ORDER BY created_at DESC`), with intent filters, copy reply, send email, and a **Retry AI** button (`POST /api/enquiries/[id]/retry`).
+- `/` (`src/app/page.tsx`, `src/components/EnquiryForm.tsx`): Public form for name, email and/or phone, and message. Validated on both the browser and the server using Zod (`src/lib/validation.ts`).
+- `POST /api/enquiries` (`src/lib/enquiries.ts`):
+  1. Saves the enquiry to PostgreSQL first with `ai_status = 'pending'`.
+  2. Calls Gemini (`src/lib/ai.ts`) to classify the intent (`pricing`, `booking`, `complaint`, or `other`) and write a short draft reply.
+  3. Updates the row with the AI result. If Gemini fails or times out, the row stays saved with `ai_status = 'failed'` and the error message stored.
+  4. Sends an email reply via Gmail (`src/lib/email.ts`) if Gmail credentials are set, wrapped in try/catch so email issues never break saving.
+- `/login` and `/admin`: Protected using a signed `HttpOnly` cookie (`src/lib/auth.ts`) checked in `src/proxy.ts` and on the server. The admin page lists enquiries newest first, lets you filter by tag, copy or send the reply email (`POST /api/enquiries/[id]/send-reply`), and retry failed AI calls (`POST /api/enquiries/[id]/retry`).
 
-### Data Model (`enquiries` table)
+### Database table (`enquiries`)
 
-Defined in `sql/schema.sql`:
+One table defined in `sql/schema.sql`:
 
-| Column | Type | Notes |
-| :--- | :--- | :--- |
-| `id` | `uuid` | Primary key (`gen_random_uuid()`) |
-| `name` | `text` | Required |
-| `email` | `text` | Nullable (at least one of `email` or `phone` required via `CHECK` constraint) |
-| `phone` | `text` | Nullable |
-| `message` | `text` | Required |
-| `intent_tag` | `text` | `pricing`, `booking`, `complaint`, or `other` |
-| `draft_reply` | `text` | Short reply generated by Gemini |
-| `ai_status` | `text` | `pending`, `completed`, or `failed` |
-| `ai_error` | `text` | Failure reason if AI fails |
-| `created_at` | `timestamptz` | Default `NOW()`, indexed `DESC` for newest-first listing |
+- `id` (uuid, primary key)
+- `name` (text, required)
+- `email` (text, nullable)
+- `phone` (text, nullable - database `CHECK` ensures email or phone is provided)
+- `message` (text, required)
+- `intent_tag` (text: `pricing`, `booking`, `complaint`, or `other`)
+- `draft_reply` (text)
+- `ai_status` (text: `pending`, `completed`, or `failed`)
+- `ai_error` (text)
+- `created_at` (timestamptz, indexed descending for newest-first listing)
 
 ---
 
-## Main decisions & trade-offs
+## Main decisions and trade-offs
 
-- **Plain PostgreSQL (`pg`) instead of an ORM**: With a single table and a few straightforward queries, parameterized SQL (`$1, $2...`) is easier to read, debug, and change live without extra abstraction.
-- **Save-first sync AI call instead of a background queue**: Saving before calling Gemini ensures zero lost enquiries without adding Redis/worker infrastructure for a 4-hour build. The trade-off is ~1.5s latency on form submit.
-- **Separate `email` and `phone` inputs (at least one required)**: Cleaner database columns and simpler validation than guessing formats in a single combined contact field.
-- **Simple HMAC cookie auth instead of NextAuth**: About 70 lines of Node `crypto` with timing-safe credential checks — easy to follow and modify, with the trade-off of a single env-based admin login.
-- **Using AI in my workflow**: I used AI tools to help outline the initial workflow, speed up the Tailwind UI layout and design, and scaffold repetitive route handlers, while keeping the TypeScript simple and reviewing every file step by step.
+- **Plain `pg` SQL instead of an ORM**: Since there is only one table and a few simple queries, writing plain parameterized SQL felt faster and easier to read than setting up Prisma or Drizzle.
+- **Save to DB before calling AI**: I run the AI call right after inserting into Postgres (with a 15-second timeout) instead of setting up a separate background queue. The user waits about 1-2 seconds on submit, which is fine for a small app, and the enquiry is never lost if AI fails.
+- **Separate email and phone fields**: Having two optional fields with a rule that at least one must be filled is cleaner than guessing whether a single text box is an email or a phone number.
+- **Simple cookie auth**: Instead of adding NextAuth for one admin user, I wrote a small HMAC-signed cookie check with Node `crypto`. Trade-off is it only supports one admin account from env vars.
+- **How I used AI**: I used AI tools to help plan the basic flow, speed up the Tailwind UI layout and design, and write some of the boilerplate routes, while keeping the TypeScript simple and checking each step myself.
 
 ---
 
 ## What I would do with more time
 
-- Move AI triage and email sending into a background queue (e.g. BullMQ or Inngest) with automatic retries so the form submits immediately.
-- Let admins edit the AI draft before clicking send, and track enquiry status (`new`, `replied`, `closed`) in the database.
-- Add rate limiting / spam protection on `POST /api/enquiries` and login brute-force limits.
-- Add automated tests (validation, auth, and AI-failure fallback) and pagination on `/admin`.
-- Support multiple admin users with hashed passwords stored in Postgres.
+- Move the AI call and email sending to a background job queue so form submissions return right away and retry automatically.
+- Allow editing the draft reply in the admin UI before clicking send, and track whether an enquiry has been replied to.
+- Add rate limiting / spam protection on the public form and login route.
+- Add automated tests and pagination on the admin list.
+- Move admin accounts into a `users` table with hashed passwords instead of env vars.
 
 ---
 
-## Where AI tools got something wrong, and how I fixed it
+## Where AI tools got something wrong and how I fixed it
 
-1. **Client bundle pulling in `pg`**: AI initially put `INTENT_TAGS` and the `Enquiry` type inside `src/lib/db.ts`. When Client Components imported those types/constants, Turbopack tried to bundle `pg` (`net`, `tls`, `dns`) for the browser and failed the build. I fixed it by moving shared types into a clean `src/lib/types.ts` file.
-2. **Next.js 16 `middleware.ts` and `Date.now()` prerender error**: AI initially generated `middleware.ts` and `export const dynamic = "force-dynamic"`, which conflict with Next.js 16.5 (`proxy.ts` + `cacheComponents: true`). Checking token expiry with `Date.now()` inside `/admin` also triggered a prerender error. I read the local Next.js docs, switched to `src/proxy.ts`, and wrapped the admin content in `<Suspense>` with `await io()` from `next/cache`.
-3. **Gemini timeouts with default thinking**: AI initially defaulted to `gemini-helium` without setting `thinking_level: "minimal"`, which caused requests to cross the 8-second timeout. I ran a quick script against the Gemini API to measure response times, enabled `thinking_level: "minimal"`, raised the timeout to 15s, and switched the default model to `gemini-3.5-flash-lite` (~1.3s response).
-4. **Supabase IPv6 direct connection**: Connecting with Supabase's direct `db.*.supabase.co` URL failed locally with `ENOTFOUND` on an IPv4 network. Switching to the Supabase Session Pooler URI resolved it immediately.
+1. **Importing `pg` into client components**: The AI initially exported shared types and `INTENT_TAGS` from `src/lib/db.ts`. When client components imported them, Next.js tried to bundle `pg` (`net`, `tls`, `dns`) for the browser and failed the build. I fixed it by moving shared types into `src/lib/types.ts`.
+2. **Next.js 16 proxy and `Date.now()` error**: The AI first suggested `middleware.ts` and `export const dynamic = "force-dynamic"`, which caused build errors in Next.js 16.5 (`cacheComponents` enabled). Checking `Date.now()` for token expiry in `/admin` also threw a prerender error. I checked the local Next.js docs, switched to `src/proxy.ts`, and wrapped the admin content in `<Suspense>` with `await io()` from `next/cache`.
+3. **Gemini timing out**: The AI initially used `gemini-helium` without turning down thinking, so requests took longer than the 8-second timeout. I tested response times directly against the API, added `thinking_level: "minimal"`, raised the timeout to 15s, and switched the default model to `gemini-3.5-flash-lite` (takes ~1.3s).
+4. **Supabase connection error locally**: Using the Supabase direct DB host (`db.*.supabase.co`) failed with `ENOTFOUND` because it is IPv6-only. Switching `DATABASE_URL` to the Supabase Session Pooler fixed it.
+5. **Admin login redirect stuck in production**: Because the header link to `/admin` prefetched the redirect while logged out, `router.push("/admin")` after login bounced back to `/login` on Vercel. I disabled prefetch on the Admin link and switched login redirect to a full navigation (`window.location.href = "/admin"`).
 
 ---
 
 ## Time spent
 
-Roughly **3.5 – 4 hours** total:
-- Planning workflow, Next.js setup, and Supabase PostgreSQL schema: ~45 min
-- Validation, Gemini AI integration, auth, and API routes: ~1 hr
-- Public form, login, admin dashboard, and Gmail reply button: ~1 hr 15 min
-- Debugging (Next.js 16 `io()`, client `pg` import, Gemini latency), cleanup, and README: ~45 min
+About **4 to 5 hours** in total, including planning, building step by step, debugging the Next.js 16 / Gemini / Supabase issues above, adding Gmail replies, deploying to Vercel, and writing this README.
