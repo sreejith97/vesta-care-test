@@ -85,11 +85,14 @@ One table defined in `sql/schema.sql`:
 
 ## What I would do with more time
 
-- Move the AI call and email sending to a background job queue so form submissions return right away and retry automatically.
-- Allow editing the draft reply in the admin UI before clicking send, and track whether an enquiry has been replied to.
-- Add rate limiting / spam protection on the public form and login route.
-- Add automated tests and pagination on the admin list.
-- Move admin accounts into a `users` table with hashed passwords instead of env vars.
+- **Background job queue for AI and email**: Move Gemini calls and email sending to a queue (like BullMQ or Inngest) so form submissions return instantly and failed jobs retry automatically.
+- **Edit replies and track status**: Let admins edit the AI draft inside `/admin` before clicking send, track enquiry status (`new`, `in_progress`, `replied`, `closed`), and save who replied and when.
+- **Transactional email and instant alerts**: Replace Gmail SMTP with a proper email service (like Resend or Postmark) on a custom domain, and send instant Slack or WhatsApp alerts to staff whenever a `complaint` comes in.
+- **Search and pagination**: Add search by name, email, phone, or message, date filters, and pagination on `/admin` so the dashboard stays fast with thousands of rows.
+- **Spam and brute-force protection**: Add IP rate limiting and a CAPTCHA/honeypot on the public enquiry form, plus login attempt limits on `/api/auth/login`.
+- **Multi-user admin accounts**: Move admin users into a `users` table with hashed passwords (bcrypt/Argon2) and basic roles instead of a single env-var login.
+- **Better AI accuracy and fallback**: Feed real business FAQs/pricing info into the prompt so draft replies are more accurate, and add a fallback LLM provider in case Gemini is down.
+- **Tests, CI/CD, and monitoring**: Add automated tests (validation, auth, and AI-failure saving), a GitHub Actions CI pipeline for lint/typecheck/tests, Sentry error tracking, and automated database backups.
 
 ---
 
