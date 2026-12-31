@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INTENT_TAGS } from "./db";
+import { INTENT_TAGS } from "./types";
 
 const PHONE_REGEX = /^[+\d\s().-]{7,20}$/;
 

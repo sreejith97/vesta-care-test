@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { INTENT_TAGS } from "./db";
+import { INTENT_TAGS } from "./types";
 import { aiResultSchema, type AiResult } from "./validation";
 
 const DEFAULT_MODEL = "gemini-helium";
