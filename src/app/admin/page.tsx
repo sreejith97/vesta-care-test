@@ -1,10 +1,13 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminLoggedIn } from "@/lib/auth";
 import { getEnquiries } from "@/lib/enquiries";
 import { AdminDashboard } from "./AdminDashboard";
 
 async function AdminContent() {
+  await io();
+
   if (!(await isAdminLoggedIn())) {
     redirect("/login");
   }
